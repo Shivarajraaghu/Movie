@@ -1,275 +1,306 @@
-import React, { useState } from "react";
-import logo from "./assets/userLogo.webp";
 
+import React, { useEffect, useState } from "react";
+import defaultImg from "./assets/movie.webp";
 
-export default function EatSplit() {
-  const [splitbtn1, setSplitBtn1] = useState(false);
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [friendName, setFriendName] = useState("");
-  const [viewFriendInp, setViewFriendInp] = useState(false);
-  const [friendImage, setFriendImage] = useState(null);
-  const [totAmt, setTotAmt] = useState("");
-  const [myExp, setMyExp] = useState("");
-  const [frndExp, setFrndExp] = useState("");
-  const [whoPaid, setWhoPaid] = useState("");
+export default function Movie() {
 
-  const [users, setUsers] = useState([
-    { id: 101, name: "Ramanand R", img: logo, balance: 200 },
-    { id: 102, name: "Jithu Francis", img: logo, balance: -500 },
-  ]);
+  let [items, setItems] = useState([]);
+  let [search, setSearch] = useState('');
+  let [original, setOriginal] = useState([]);
+  let [genre, setGenre] = useState('');
+  let [showPopup, setShowPopup] = useState(false);
+  let [newMovie, setNewMovie] = useState({ title: '', year: '', cast: '', genres: '', thumbnail: '' });
+  let [editIndex, setEditIndex] = useState(null);
+  let [isEdit, setIsEdit] = useState(false);
+  let [errorMsg, setErrorMsg] = useState(""); 
 
-  function handleAddFriend() {
-    setViewFriendInp(true);
+  useEffect(() => {
+    let stored = localStorage.getItem("movies");
+
+    if (stored) {
+      stored = JSON.parse(stored);
+      setItems(stored);
+      setOriginal(stored);
+    } else {
+      fetchData();
+    }
+  }, []);
+
+  async function fetchData() {
+    let res = await fetch('https://raw.githubusercontent.com/prust/wikipedia-movie-data/master/movies.json');
+    let data = await res.json();
+    data = data.slice(0, 300);
+
+    setItems(data);
+    setOriginal(data);
+    localStorage.setItem("movies", JSON.stringify(data));
   }
 
-  function handleFriendName(e) {
-    setFriendName(e.target.value);
+  function saveToLocalStorage(data) {
+    localStorage.setItem("movies", JSON.stringify(data));
   }
 
-  function handleFriendImage(e) {
-    const file = e.target.files[0];
-    if (file) setFriendImage(URL.createObjectURL(file));
+  function handleSearch(e) {
+    let value = e.target.value;
+    setSearch(value);
+
+    let filteredTitleSearch = original.filter((i) =>
+      i.title.toLowerCase().includes(value.toLowerCase())
+    );
+    setItems(filteredTitleSearch);
   }
 
-  function handleAddNewFriend() {
-    if (friendName.trim() === "") return;
-    if (users.some((u) => u.name.toLowerCase() === friendName.toLowerCase())) {
-      alert(`${friendName} already exists.`);
+  function handleGenre(e) {
+    let value = e.target.value;
+    setGenre(value);
+
+    if (value === '') {
+      setItems(original);
       return;
     }
 
-    const newFriend = {
-      id: Math.trunc(Math.random() * 1000),
-      name: friendName,
-      img: friendImage || logo,
-      balance: Math.trunc(Math.random() * 1000),
+    let filteredGenre = original.filter((i) => i.genres.includes(value));
+    setItems(filteredGenre);
+  }
+
+  function handleMovie(e) {
+    setNewMovie((n) => {
+      return { ...n, [e.target.name]: e.target.value };
+    });
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+
+   
+    if (
+      newMovie.title.trim() === "" ||
+      newMovie.year === "" ||
+      newMovie.cast.trim() === "" ||
+      newMovie.genres.trim() === "" ||
+      newMovie.thumbnail.trim() === ""
+    ) {
+      setErrorMsg("All input fields are mandatory!");
+      return;
+    }
+   
+
+    setErrorMsg(""); 
+
+    let movieToSave = {
+      title: newMovie.title,
+      year: Number(newMovie.year),
+      cast: newMovie.cast.split(",").map(i => i.trim()),
+      genres: newMovie.genres.split(",").map(i => i.trim()),
+      thumbnail: newMovie.thumbnail
     };
 
-    setUsers([...users, newFriend]);
-    setFriendName("");
-    setFriendImage(null);
-    setViewFriendInp(false);
-  }
+    let updatedItems = [...items];
 
-  function handleSplitBtn1(id) {
-    setSplitBtn1(true);
-    setSelectedUser(users.find((u) => u.id === id));
-    setTotAmt("");
-    setMyExp("");
-    setFrndExp("");
-    setWhoPaid("");
-  }
-
-  function handleSplit(id) {
-    if (!totAmt || !myExp || !frndExp || !whoPaid) {
-      alert("Please fill all fields.");
-      return;
+    if (isEdit) {
+      updatedItems[editIndex] = movieToSave;
+    } else {
+      updatedItems.push(movieToSave);
     }
 
-    if (Number(totAmt) !== Number(myExp) + Number(frndExp)) {
-      alert("Amounts do not add up to total.");
-      return;
-    }
+    setItems(updatedItems);
+    setOriginal(updatedItems);
+    saveToLocalStorage(updatedItems);
 
-    const updated = users.map((u) => {
-      if (u.id === id) {
-        if (whoPaid === "Arjun Kumar") u.balance += Number(frndExp);
-        else u.balance -= Number(myExp);
-      }
-      return u;
+    setNewMovie({ title: '', year: '', cast: '', genres: '', thumbnail: '' });
+    setShowPopup(false);
+    setIsEdit(false);
+    setErrorMsg("");
+  }
+
+  function handleEdit(index) {
+    setIsEdit(true);
+    setEditIndex(index);
+
+    let movie = items[index];
+    setNewMovie({
+      title: movie.title,
+      year: movie.year,
+      cast: movie.cast.join(", "),
+      genres: movie.genres.join(", "),
+      thumbnail: movie.thumbnail
     });
 
-    setUsers(updated);
-    setSplitBtn1(false);
-    setSelectedUser(null);
+    setShowPopup(true);
+  }
+
+  function handleDelete(index) {
+    const updatedItems = items.filter((e, i) => i !== index);
+    setItems(updatedItems);
+
+    const updatedOriginal = original.filter((e, i) => i !== index);
+    setOriginal(updatedOriginal);
+
+    saveToLocalStorage(updatedItems);
   }
 
   return (
-    <div
-      className="d-flex flex-column"
-      style={{
-    minHeight: "100vh",
-    width: "100%",
-    overflowX: "hidden",
-    backgroundColor: "#111f2eff"
-  }}
-    >
-      <nav className="navbar navbar-dark bg-primary shadow-sm">
+    <>
+      <nav className="navbar navbar-dark bg-dark">
         <div className="container-fluid">
-          <a href="#" className="navbar-brand ms-4 fs-3 fw-bold">
-            🍉 Split Eat & Goo
-          </a>
+          <a href="#" className="navbar-brand text-white mx-auto">Movie Mania</a>
         </div>
       </nav>
 
-      <div className="container-fluid flex-grow-1">
-        <div className="row h-100">
-          {/* LEFT SIDE */}
-          <div className="col-lg-6 col-md-6 col-sm-12 p-4 h-100">
-            <div
-              className="card h-100 shadow-sm p-3 overflow-auto"
-              style={{ backgroundColor: "#541e1eff" }}
-            >
-              <h4 className="text-center text-primary mb-3 fw-bold">
-                Friends List
-              </h4>
-              <table className="table align-middle text-center">
-                <tbody>
-                  {users.map((ele) => {
-                    let status = "";
-                    if (ele.balance < 0) status = "I_OWE";
-                    else if (ele.balance > 0) status = "U_OWE";
-                    else status = "NO_OWE";
+      <section className="container-fluid mt-5">
+        <input type='text'
+          value={search}
+          onChange={handleSearch}
+          placeholder="Search Title..."
+        />
 
-                    return (
-                      <tr key={ele.id} className="border-bottom">
-                        <td>
-                          <img
-                            src={ele.img}
-                            alt="friend"
-                            className="rounded-circle border"
-                            width="80"
-                            height="80"
-                          />
-                        </td>
-                        <td className="text-start ps-3">
-                          <h5 className="fw-bold text-primary mb-1">
-                            {ele.name}
-                          </h5>
-                          {status === "NO_OWE" && (
-                            <p className="text-muted mb-0">
-                              You and {ele.name} owe nothing.
-                            </p>
-                          )}
-                          {status === "U_OWE" && (
-                            <p className="text-success mb-0">
-                              {ele.name} owes you ${ele.balance}
-                            </p>
-                          )}
-                          {status === "I_OWE" && (
-                            <p className="text-danger mb-0">
-                              You owe {ele.name} ${Math.abs(ele.balance)}
-                            </p>
-                          )}
-                        </td>
-                        <td>
-                          <button
-                            className="btn btn-success"
-                            onClick={() => handleSplitBtn1(ele.id)}
-                          >
-                            Split
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+        <select className="ms-5" value={genre} onChange={handleGenre}>
+          <option value=''>---Select Genre---</option>
+          <option value='Silent'>Silent</option>
+          <option value='Short'>Short</option>
+          <option value='Documentary'>Documentary</option>
+          <option value='Comedy'>Comedy</option>
+          <option value='Fantasy'>Fantasy</option>
+          <option value='Western'>Western</option>
+          <option value='Crime'>Crime</option>
+          <option value='Romance'>Romance</option>
+          <option value='Drama'>Drama</option>
+          <option value='Adventure'>Adventure</option>
+          <option value='Action'>Action</option>
+          <option value='Animated'>Animated</option>
+          <option value='Historical'>Historical</option>
+          <option value='Biography'>Biography</option>
+          <option value='Horror'>Horror</option>
+        </select>
 
-              <div className="text-center mt-4">
-                {viewFriendInp ? (
-                  <div className="p-3 border rounded-3 bg-light">
-                    <input
-                      type="text"
-                      className="form-control mb-3"
-                      placeholder="Enter Friend Name"
-                      value={friendName}
-                      onChange={handleFriendName}
-                    />
-                    <input
-                      type="file"
-                      className="form-control mb-3"
-                      accept="image/*"
-                      onChange={handleFriendImage}
-                    />
-                    <button
-                      className="btn btn-danger"
-                      onClick={handleAddNewFriend}
-                    >
-                      Add Friend
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    className="btn btn-danger mt-3"
-                    onClick={handleAddFriend}
-                  >
-                    + Add Friend
-                  </button>
+        <button className="btn btn-me ms-5 bg-danger text-white"
+          onClick={() => { setShowPopup(true); setErrorMsg(""); }}>
+          Add New Movie
+        </button>
+
+        {
+          showPopup && (
+            <div className="mt-2 popupstyle_overlay">
+              <div className="popupstyle_box">
+
+                <h4 className="text-center">
+                  <u>{isEdit ? "Edit Movie" : "Add New Movie"}</u>
+                </h4>
+                
+                {errorMsg && (
+                  <p className="text-danger text-center mt-2">
+                    {errorMsg}
+                  </p>
                 )}
-              </div>
-            </div>
-          </div>
 
-          {/* RIGHT SIDE */}
-          <div className="col-lg-6 col-md-6 col-sm-12 p-4 h-100">
-            <div
-              className="card h-100 shadow-sm p-4 transition-all"
-              style={{
-                backgroundColor: "#541e1eff",
-                overflowY: "auto",
-                visibility: splitbtn1 && selectedUser ? "visible" : "hidden",
-                opacity: splitbtn1 && selectedUser ? 1 : 0,
-                transition: "opacity 0.4s ease, visibility 0.4s ease",
-              }}
-            >
-              {selectedUser && (
-                <>
-                  <h3 className="text-center text-primary mb-4 fw-bold">
-                    Split with {selectedUser.name}
-                  </h3>
-
-                  <input
-                    type="number"
-                    className="form-control mb-3"
-                    placeholder="Enter Total Amount Spent"
-                    value={totAmt}
-                    onChange={(e) => setTotAmt(e.target.value)}
-                  />
-                  <input
-                    type="number"
-                    className="form-control mb-3"
-                    placeholder="Enter Your Expense"
-                    value={myExp}
-                    onChange={(e) => setMyExp(e.target.value)}
-                  />
-                  <input
-                    type="number"
-                    className="form-control mb-3"
-                    placeholder="Your Friend's Expense"
-                    value={frndExp}
-                    onChange={(e) => setFrndExp(e.target.value)}
+                <form onSubmit={handleSubmit}>
+                  <input type='text'
+                    className='mt-3 form-control'
+                    name='title'
+                    placeholder="Enter Title"
+                    value={newMovie.title}
+                    onChange={handleMovie}
                   />
 
-                  <h5 className="text-center text-danger mt-3">
-                    Who Paid the Bill?
-                  </h5>
-                  <select
-                    className="form-select mb-4 mt-2"
-                    value={whoPaid}
-                    onChange={(e) => setWhoPaid(e.target.value)}
-                  >
-                    <option value="">--- Select ---</option>
-                    <option value="Arjun Kumar">Arjun Kumar</option>
-                    <option value={selectedUser.name}>
-                      {selectedUser.name}
-                    </option>
-                  </select>
+                  <input type='number'
+                    className="mt-3 form-control"
+                    name='year'
+                    placeholder="Enter Year"
+                    value={newMovie.year}
+                    onChange={handleMovie}
+                  />
+
+                  <input type='text'
+                    className="mt-3 form-control"
+                    name='cast'
+                    placeholder="Enter Cast"
+                    value={newMovie.cast}
+                    onChange={handleMovie}
+                  />
+
+                  <input type='text'
+                    className="mt-3 form-control"
+                    name='genres'
+                    placeholder="Enter Genres"
+                    value={newMovie.genres}
+                    onChange={handleMovie}
+                  />
+
+                  <input type='text'
+                    className="mt-3 form-control"
+                    name='thumbnail'
+                    placeholder="Enter Thumbnail URL"
+                    value={newMovie.thumbnail}
+                    onChange={handleMovie}
+                  />
 
                   <div className="text-center">
-                    <button
-                      className="btn btn-dark px-4"
-                      onClick={() => handleSplit(selectedUser.id)}
-                    >
-                      Split Bill
-                    </button>
+                    <input type='submit'
+                      className="btn btn-me mt-4 bg-success text-white"
+                      value={isEdit ? "Save Changes" : "Add Movie"}
+                    />
                   </div>
-                </>
-              )}
+                </form>
+              </div>
             </div>
-          </div>
+          )
+        }
+
+        <div className="row mt-4 container-fluid">
+          <table className="table table-bordered text-center">
+            <thead className="table-warning">
+              <tr>
+                <th>Title</th>
+                <th>Year</th>
+                <th>Cast</th>
+                <th>Genres</th>
+                <th>Thumbnail</th>
+                <th>Edit</th>
+                <th>Delete</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {
+                items.map((e, index) => {
+                  return (
+                    <tr key={index} className="align-middle">
+                      <td>{e.title}</td>
+                      <td>{e.year}</td>
+                      <td>{e.cast.join(", ")}</td>
+                      <td>{e.genres.join(", ")}</td>
+
+                      <td>
+                        <img
+                          src={e.thumbnail || defaultImg}
+                          alt=''
+                          className="img-fluid"
+                          height={100}
+                          width={100}
+                        />
+                      </td>
+
+                      <td>
+                        <button className="btn btn-warning btn-sm text-white"
+                          onClick={() => handleEdit(index)}>
+                          Edit
+                        </button>
+                      </td>
+
+                      <td>
+                        <button className="btn btn-danger btn-sm"
+                          onClick={() => handleDelete(index)}>
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              }
+            </tbody>
+          </table>
         </div>
-      </div>
-    </div>
+      </section>
+    </>
   );
 }

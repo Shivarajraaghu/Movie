@@ -1,25 +1,32 @@
-.bg-dark{
-    background: linear-gradient(65deg,rgb(21, 102, 25),rgb(163, 20, 77));
-    text-align: center;    
-    border-radius: 5px;
+.bg-dark {
+  background: linear-gradient(65deg, rgb(21, 102, 25), rgb(163, 20, 77));
+  text-align: center;
+  border-radius: 5px;
 }
 
-@media (max-width: 400px) {
-.search {
-    width: 90%;          /* Use most of the available width */
-    max-width: 300px;    /* But no wider than 300px on large screens */
-    height: 30px;
-    background-color: aliceblue;
-    border-radius: 8px;
-}
+.bg-warning {
+  background: linear-gradient(65deg, rgb(41, 195, 201), rgb(198, 152, 53));
+  text-align: center;
+
 }
 
-html, body {
-    width: 100%;
-    overflow-x: hidden;
+.popupstyle_overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 999;
 }
-@media (max-width: 768px) {
-  .h-100 {
-    height: auto !important;
-  }
+
+.popupstyle_box {
+  background: white;
+  padding: 20px;
+  border-radius: 8px;
+  width: 350px;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
 }
